@@ -216,30 +216,34 @@ export default function VRShooter() {
       const rightController = renderer.xr.getControllerGrip(1);
       scene.add(leftController, rightController);
       const handMaterial = new THREE.MeshStandardMaterial({ color: 0xd9a078, roughness: 0.85 });
-      const makeSimpleHand = () => {
+      const makeSimpleHand = (isLeft: boolean) => {
         const hand = new THREE.Group();
-        const palm = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.15, 0.055), handMaterial);
+        // Controller grip points forward along local -Z: fingers extend naturally in that direction.
+        const palm = new THREE.Mesh(new THREE.BoxGeometry(0.105, 0.115, 0.035), handMaterial);
         hand.add(palm);
         for (let i = 0; i < 4; i++) {
-          const finger = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.018, 0.105, 8), handMaterial);
-          finger.position.set(-0.045 + i * 0.03, 0.115, 0);
+          const x = -0.039 + i * 0.026;
+          const finger = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.014, 0.105, 8), handMaterial);
+          finger.rotation.x = Math.PI / 2;
+          finger.position.set(x, 0.002, -0.082);
           hand.add(finger);
-          const tip = new THREE.Mesh(new THREE.SphereGeometry(0.015, 8, 6), handMaterial);
-          tip.position.set(-0.045 + i * 0.03, 0.17, 0);
+          const tip = new THREE.Mesh(new THREE.SphereGeometry(0.013, 8, 6), handMaterial);
+          tip.position.set(x, 0.002, -0.137);
           hand.add(tip);
         }
-        const thumb = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.019, 0.085, 8), handMaterial);
-        thumb.position.set(-0.095, 0.015, 0);
-        thumb.rotation.z = -0.8;
+        const thumb = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.016, 0.075, 8), handMaterial);
+        thumb.rotation.z = isLeft ? -0.9 : 0.9;
+        thumb.rotation.x = Math.PI / 2;
+        thumb.position.set(isLeft ? -0.075 : 0.075, -0.005, -0.015);
         hand.add(thumb);
         return hand;
       };
-      const leftHandModel = makeSimpleHand();
-      const rightHandModel = makeSimpleHand();
+      const leftHandModel = makeSimpleHand(true);
+      const rightHandModel = makeSimpleHand(false);
       leftController.add(leftHandModel);
       rightController.add(rightHandModel);
-      leftHandModel.position.set(0, -0.015, -0.045);
-      rightHandModel.position.set(0, -0.015, -0.045);
+      leftHandModel.position.set(0, -0.025, -0.035);
+      rightHandModel.position.set(0, -0.025, -0.035);
       const playerPosition = new THREE.Vector3();
       const leftHandPosition = new THREE.Vector3();
       const rightHandPosition = new THREE.Vector3();
