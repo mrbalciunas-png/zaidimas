@@ -15,7 +15,6 @@ export default function VRShooter() {
 
     const start = async () => {
       const THREE = await import("three");
-      const { VRButton } = await import("three/addons/webxr/VRButton.js");
       const host = hostRef.current;
       if (!host) return;
 
@@ -79,7 +78,6 @@ export default function VRShooter() {
         spawnTarget(target);
       }
 
-      const controllers: any[] = [];
       const raycaster = new THREE.Raycaster();
       const tempMatrix = new THREE.Matrix4();
 
@@ -126,7 +124,6 @@ export default function VRShooter() {
         });
         makeBlaster(controller);
         scene.add(controller);
-        controllers.push(controller);
       }
 
       const onClick = () => {
@@ -143,19 +140,47 @@ export default function VRShooter() {
       };
       window.addEventListener("resize", onResize);
 
-      const vrButton = VRButton.createButton(renderer);
-      vrButton.style.position = "fixed";
-      vrButton.style.left = "50%";
-      vrButton.style.bottom = "26px";
-      vrButton.style.transform = "translateX(-50%)";
-      vrButton.style.padding = "14px 24px";
-      vrButton.style.border = "1px solid rgba(103,232,249,.7)";
-      vrButton.style.borderRadius = "999px";
-      vrButton.style.background = "#0891b2";
-      vrButton.style.color = "white";
-      vrButton.style.font = "600 15px system-ui";
-      vrButton.style.letterSpacing = ".02em";
-      vrButton.style.cursor = "pointer";
+      // Use the browser's WebXR API directly instead of importing Three.js's VRButton addon.
+      const vrButton = document.createElement("button");
+      vrButton.type = "button";
+      vrButton.textContent = "ENTER VR";
+      Object.assign(vrButton.style, {
+        position: "fixed",
+        left: "50%",
+        bottom: "26px",
+        transform: "translateX(-50%)",
+        padding: "14px 24px",
+        border: "1px solid rgba(103,232,249,.7)",
+        borderRadius: "999px",
+        background: "#0891b2",
+        color: "white",
+        font: "600 15px system-ui",
+        letterSpacing: ".02em",
+        cursor: "pointer",
+        zIndex: "20",
+      });
+      const enterVR = async () => {
+        const xr = (navigator as any).xr;
+        if (!xr) {
+          setStatus("Ši naršyklė nepalaiko WebXR. Atidaryk žaidimą Meta Quest Browser.");
+          return;
+        }
+        try {
+          const supported = await xr.isSessionSupported("immersive-vr");
+          if (!supported) {
+            setStatus("VR režimas šiame įrenginyje nepasiekiamas.");
+            return;
+          }
+          const session = await xr.requestSession("immersive-vr", {
+            optionalFeatures: ["local-floor", "bounded-floor"],
+          });
+          await renderer.xr.setSession(session);
+        } catch (error) {
+          console.error("WebXR session error:", error);
+          setStatus("Nepavyko įjungti VR. Patikrink naršyklės VR leidimus.");
+        }
+      };
+      vrButton.addEventListener("click", enterVR);
       host.appendChild(vrButton);
       setVrReady(true);
 
@@ -177,6 +202,7 @@ export default function VRShooter() {
       cleanup = () => {
         window.removeEventListener("resize", onResize);
         renderer.domElement.removeEventListener("click", onClick);
+        vrButton.removeEventListener("click", enterVR);
         renderer.setAnimationLoop(null);
         if (renderer.xr.isPresenting) renderer.xr.getSession()?.end();
         renderer.dispose();
