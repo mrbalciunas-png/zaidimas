@@ -222,13 +222,12 @@ export default function VRShooter() {
         const xrCamera = renderer.xr.getCamera(camera);
         xrCamera.getWorldPosition(playerPosition);
         const cube = new THREE.Mesh(cubeGeometry, cubeMaterial);
-        const startX = playerPosition.x + (Math.random() - 0.5) * 5;
-        const startZ = playerPosition.z - 1.5 - Math.random() * 2;
-        cube.position.set(startX, playerPosition.y + 7, startZ);
+        // Spawn directly above the player's head, not off to the side.
+        cube.position.set(playerPosition.x, playerPosition.y + 5.5, playerPosition.z);
         cube.rotation.set(Math.random() * 0.5, Math.random() * Math.PI, Math.random() * 0.5);
         cube.userData.fallSpeed = 4.5 + Math.random() * 1.5;
-        cube.userData.targetX = playerPosition.x + (Math.random() - 0.5) * 1.2;
-        cube.userData.targetZ = playerPosition.z - 0.8;
+        cube.userData.targetX = playerPosition.x;
+        cube.userData.targetZ = playerPosition.z;
         scene.add(cube);
         fallingCubes.push(cube);
       };
@@ -244,9 +243,14 @@ export default function VRShooter() {
         for (let i = fallingCubes.length - 1; i >= 0; i--) {
           const cube = fallingCubes[i];
           if (cube.position.y > 0.48) {
+            // Keep tracking the player so the cube really falls onto their current position.
+            const xrCamera = renderer.xr.getCamera(camera);
+            xrCamera.getWorldPosition(playerPosition);
+            cube.userData.targetX = playerPosition.x;
+            cube.userData.targetZ = playerPosition.z;
+            cube.position.x += (cube.userData.targetX - cube.position.x) * Math.min(1, delta * 2.5);
+            cube.position.z += (cube.userData.targetZ - cube.position.z) * Math.min(1, delta * 2.5);
             cube.position.y = Math.max(0.48, cube.position.y - cube.userData.fallSpeed * delta);
-            cube.position.x += (cube.userData.targetX - cube.position.x) * Math.min(1, delta * 0.8);
-            cube.position.z += (cube.userData.targetZ - cube.position.z) * Math.min(1, delta * 0.8);
             cube.rotation.x += delta * 0.45;
             cube.rotation.z += delta * 0.3;
           }
