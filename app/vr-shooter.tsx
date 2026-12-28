@@ -203,15 +203,16 @@ export default function VRShooter() {
       renderer.xr.addEventListener("sessionend", () => setStatus("VR režimas išjungtas. Gali vėl paspausti „Enter VR“."));
 
       // A cube falls from the sky every five seconds and rests on the meadow.
-      const cubeGeometry = new THREE.BoxGeometry(0.9, 0.9, 0.9);
+      // Smaller cubes are easier to grab with either Quest controller.
+      const cubeGeometry = new THREE.BoxGeometry(0.42, 0.42, 0.42);
       const cubeMaterial = new THREE.MeshStandardMaterial({
         color: 0xe7a93b,
         roughness: 0.72,
         metalness: 0.05,
       });
       const fallingCubes: any[] = [];
-      const leftController = renderer.xr.getController(0);
-      const rightController = renderer.xr.getController(1);
+      const leftController = renderer.xr.getControllerGrip(0);
+      const rightController = renderer.xr.getControllerGrip(1);
       scene.add(leftController, rightController);
       const playerPosition = new THREE.Vector3();
       const leftHandPosition = new THREE.Vector3();
@@ -256,8 +257,9 @@ export default function VRShooter() {
           }
 
           // Bring either VR controller close to a cube to catch it.
-          if (cube.position.distanceTo(leftHandPosition) < 0.72 ||
-              cube.position.distanceTo(rightHandPosition) < 0.72) {
+          // A generous grab radius makes catching forgiving in VR.
+          if (cube.position.distanceTo(leftHandPosition) < 1.15 ||
+              cube.position.distanceTo(rightHandPosition) < 1.15) {
             scene.remove(cube);
             fallingCubes.splice(i, 1);
             caughtCubes++;
