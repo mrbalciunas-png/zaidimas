@@ -309,6 +309,57 @@ export default function VRShooter() {
       const leftHandPosition = new THREE.Vector3();
       const rightHandPosition = new THREE.Vector3();
       let caughtCubes = 0;
+      // A real 3D scoreboard is required: ordinary HTML overlays are not visible in immersive WebXR.
+      let scoreValue = 0;
+      let hitValue = 0;
+      let missValue = 0;
+      const scoreCanvas = document.createElement("canvas");
+      scoreCanvas.width = 768;
+      scoreCanvas.height = 384;
+      const scoreContext = scoreCanvas.getContext("2d")!;
+      const scoreTexture = new THREE.CanvasTexture(scoreCanvas);
+      scoreTexture.colorSpace = THREE.SRGBColorSpace;
+      const scoreBoard = new THREE.Group();
+      const scorePanel = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.35, 0.675),
+        new THREE.MeshBasicMaterial({ map: scoreTexture, transparent: true, depthTest: false, side: THREE.DoubleSide })
+      );
+      scoreBoard.add(scorePanel);
+      scoreBoard.renderOrder = 20;
+      scene.add(scoreBoard);
+      const drawScoreBoard = () => {
+        scoreContext.clearRect(0, 0, scoreCanvas.width, scoreCanvas.height);
+        scoreContext.fillStyle = "rgba(7, 18, 30, 0.88)";
+        scoreContext.beginPath();
+        scoreContext.roundRect(8, 8, 752, 368, 34);
+        scoreContext.fill();
+        scoreContext.strokeStyle = "#67e8f9";
+        scoreContext.lineWidth = 5;
+        scoreContext.stroke();
+        scoreContext.textAlign = "center";
+        scoreContext.fillStyle = "#67e8f9";
+        scoreContext.font = "bold 34px Arial";
+        scoreContext.fillText("REZULTATAS", 384, 65);
+        scoreContext.fillStyle = "#ffffff";
+        scoreContext.font = "bold 112px Arial";
+        scoreContext.fillText(String(scoreValue), 384, 190);
+        scoreContext.font = "bold 34px Arial";
+        scoreContext.fillStyle = "#4ade80";
+        scoreContext.fillText("PATAIKYMAI: " + hitValue, 230, 290);
+        scoreContext.fillStyle = "#fb7185";
+        scoreContext.fillText("NEPATAIKYMAI: " + missValue, 540, 290);
+        scoreTexture.needsUpdate = true;
+      };
+      const changeScore = (points: number, hit: boolean) => {
+        scoreValue = Math.max(0, scoreValue + points);
+        if (hit) hitValue++;
+        else missValue++;
+        setScore(scoreValue);
+        setHits(hitValue);
+        setMisses(missValue);
+        drawScoreBoard();
+      };
+      drawScoreBoard();
 
       const spawnCube = () => {
         const xrCamera = renderer.xr.getCamera(camera);
@@ -461,6 +512,15 @@ export default function VRShooter() {
           // Cubes stay in the meadow until grabbed with the controller grip/trigger.
 
         }
+        const xrCameraForBoard = renderer.xr.getCamera(camera);
+        const boardPosition = new THREE.Vector3();
+        const boardDirection = new THREE.Vector3();
+        const boardUp = new THREE.Vector3();
+        xrCameraForBoard.getWorldPosition(boardPosition);
+        xrCameraForBoard.getWorldDirection(boardDirection);
+        boardUp.set(0, 1, 0).applyQuaternion(xrCameraForBoard.quaternion);
+        scoreBoard.position.copy(boardPosition).addScaledVector(boardDirection, 1.75).addScaledVector(boardUp, -0.48);
+        scoreBoard.quaternion.copy(xrCameraForBoard.quaternion);
         portals.forEach((portal, index) => {
           portal.ring.rotation.z += delta * (index % 2 ? -0.35 : 0.35);
           portal.ring.material.emissiveIntensity = 0.85 + Math.sin(clock.elapsedTime * 2.2 + index) * 0.25;
@@ -482,6 +542,7 @@ export default function VRShooter() {
         renderer.setAnimationLoop(null);
         if (renderer.xr.isPresenting) renderer.xr.getSession()?.end();
         renderer.dispose();
+        scoreTexture.dispose();
         renderer.domElement.remove();
         vrButton.remove();
         scene.traverse((object: any) => {
