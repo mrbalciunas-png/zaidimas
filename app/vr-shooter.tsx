@@ -265,8 +265,10 @@ export default function VRShooter() {
 
         return hand;
       };
-      const leftHandModel = makeSimpleHand(true);
-      const rightHandModel = makeSimpleHand(false);
+      // Quest grip index ordering can differ across runtimes; swap the mirrored
+      // hand meshes so each controller shows the matching anatomical hand.
+      const leftHandModel = makeSimpleHand(false);
+      const rightHandModel = makeSimpleHand(true);
       leftController.add(leftHandModel);
       rightController.add(rightHandModel);
       leftHandModel.position.set(0, -0.025, -0.035);
