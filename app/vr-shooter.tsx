@@ -218,47 +218,58 @@ export default function VRShooter() {
       const handMaterial = new THREE.MeshStandardMaterial({ color: 0xd9a078, roughness: 0.85 });
       const makeSimpleHand = (isLeft: boolean) => {
         const hand = new THREE.Group();
-        // Anatomical palm: fingers grow out of the distal palm edge, not sit on top of it.
-        const palm = new THREE.Mesh(new THREE.BoxGeometry(0.105, 0.13, 0.045), handMaterial);
-        hand.add(palm);
+        // One continuous hand silhouette: wrist, palm, four fingers and side thumb.
+        // This avoids the disconnected "fingers sitting on top of knuckles" look.
+        const outline = new THREE.Shape();
+        const mirror = isLeft ? 1 : -1;
+        outline.moveTo(-0.043, -0.105);
+        outline.quadraticCurveTo(-0.052, -0.055, -0.060, 0.005);
+        outline.quadraticCurveTo(-0.064, 0.035, -0.087, 0.065);
+        outline.quadraticCurveTo(-0.102, 0.085, -0.092, 0.105);
+        outline.quadraticCurveTo(-0.081, 0.123, -0.065, 0.110);
+        outline.lineTo(-0.040, 0.078);
+        outline.lineTo(-0.038, 0.205);
+        outline.quadraticCurveTo(-0.037, 0.229, -0.022, 0.230);
+        outline.quadraticCurveTo(-0.006, 0.230, -0.005, 0.207);
+        outline.lineTo(0.000, 0.245);
+        outline.quadraticCurveTo(0.003, 0.264, 0.018, 0.262);
+        outline.quadraticCurveTo(0.033, 0.260, 0.032, 0.239);
+        outline.lineTo(0.035, 0.207);
+        outline.lineTo(0.041, 0.225);
+        outline.quadraticCurveTo(0.047, 0.243, 0.061, 0.238);
+        outline.quadraticCurveTo(0.075, 0.233, 0.069, 0.211);
+        outline.lineTo(0.061, 0.177);
+        outline.lineTo(0.069, 0.190);
+        outline.quadraticCurveTo(0.080, 0.204, 0.092, 0.194);
+        outline.quadraticCurveTo(0.104, 0.184, 0.093, 0.164);
+        outline.lineTo(0.067, 0.105);
+        outline.quadraticCurveTo(0.063, 0.080, 0.057, 0.055);
+        outline.quadraticCurveTo(0.054, 0.025, 0.047, -0.005);
+        outline.lineTo(0.043, -0.105);
+        outline.quadraticCurveTo(0, -0.122, -0.043, -0.105);
+        const handGeometry = new THREE.ExtrudeGeometry(outline, {
+          depth: 0.025,
+          bevelEnabled: true,
+          bevelSegments: 3,
+          steps: 1,
+          bevelSize: 0.006,
+          bevelThickness: 0.005,
+          curveSegments: 8,
+        });
+        const handMesh = new THREE.Mesh(handGeometry, handMaterial);
+        // Shape's vertical axis becomes the controller's forward direction.
+        handMesh.rotation.x = -Math.PI / 2;
+        handMesh.rotation.z = isLeft ? 0 : Math.PI;
+        hand.add(handMesh);
 
-        // Four parallel fingers, rooted at the front edge of the palm and extending forward.
-        const fingerLengths = [0.105, 0.125, 0.118, 0.095];
-        const fingerXs = [-0.038, -0.013, 0.013, 0.038];
-        for (let i = 0; i < 4; i++) {
-          const length = fingerLengths[i];
-          const x = fingerXs[i];
-          const finger = new THREE.Group();
-          const proximal = new THREE.Mesh(new THREE.CylinderGeometry(0.0105, 0.012, length * 0.48, 8), handMaterial);
-          proximal.rotation.x = Math.PI / 2;
-          proximal.position.z = -length * 0.24;
-          finger.add(proximal);
-          const middle = new THREE.Mesh(new THREE.CylinderGeometry(0.0095, 0.0105, length * 0.32, 8), handMaterial);
-          middle.rotation.x = Math.PI / 2;
-          middle.position.z = -length * 0.64;
-          finger.add(middle);
-          const distal = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.0095, length * 0.20, 8), handMaterial);
-          distal.rotation.x = Math.PI / 2;
-          distal.position.z = -length * 0.90;
-          finger.add(distal);
-          const fingertip = new THREE.Mesh(new THREE.SphereGeometry(0.010, 8, 6), handMaterial);
-          fingertip.position.z = -length;
-          finger.add(fingertip);
-          finger.position.set(x, 0.008, -0.075);
-          hand.add(finger);
-        }
-
-        // Thumb emerges from the side of the palm and angles forward, like a relaxed open hand.
-        const thumb = new THREE.Group();
-        const thumbBase = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.015, 0.065, 8), handMaterial);
-        thumbBase.rotation.x = Math.PI / 2;
-        thumbBase.rotation.z = isLeft ? -0.45 : 0.45;
-        thumb.add(thumbBase);
-        const thumbTip = new THREE.Mesh(new THREE.SphereGeometry(0.012, 8, 6), handMaterial);
-        thumbTip.position.set(isLeft ? -0.045 : 0.045, 0, -0.058);
-        thumb.add(thumbTip);
-        thumb.position.set(isLeft ? -0.052 : 0.052, -0.012, -0.025);
-        hand.add(thumb);
+        // A small natural thumb pad blends into the palm edge.
+        const thumbPad = new THREE.Mesh(
+          new THREE.SphereGeometry(0.024, 12, 10),
+          handMaterial
+        );
+        thumbPad.position.set(isLeft ? -0.062 : 0.062, -0.012, -0.015);
+        thumbPad.scale.set(0.8, 0.75, 1.15);
+        hand.add(thumbPad);
         return hand;
       };
       const leftHandModel = makeSimpleHand(true);
