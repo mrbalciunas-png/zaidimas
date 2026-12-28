@@ -72,6 +72,30 @@ export default function VRShooter() {
 
       for (let i = 0; i < 7; i++) {
         const target = new THREE.Mesh(targetGeometry, targetMaterial.clone());
+
+        // Linksmas veidukas ant kiekvieno taikinio priekinės pusės.
+        const faceMaterial = new THREE.MeshBasicMaterial({ color: 0x071426 });
+        const eyeGeometry = new THREE.SphereGeometry(0.045, 12, 10);
+        const leftEye = new THREE.Mesh(eyeGeometry, faceMaterial);
+        leftEye.position.set(-0.13, 0.10, 0.365);
+        const rightEye = new THREE.Mesh(eyeGeometry, faceMaterial);
+        rightEye.position.set(0.13, 0.10, 0.365);
+        target.add(leftEye, rightEye);
+
+        const smilePoints = [
+          new THREE.Vector3(-0.16, -0.07, 0.355),
+          new THREE.Vector3(-0.09, -0.15, 0.39),
+          new THREE.Vector3(0, -0.17, 0.405),
+          new THREE.Vector3(0.09, -0.15, 0.39),
+          new THREE.Vector3(0.16, -0.07, 0.355),
+        ];
+        const smileCurve = new THREE.CatmullRomCurve3(smilePoints);
+        const smile = new THREE.Mesh(
+          new THREE.TubeGeometry(smileCurve, 18, 0.022, 8, false),
+          faceMaterial
+        );
+        target.add(smile);
+
         target.userData.phase = Math.random() * Math.PI * 2;
         scene.add(target);
         targets.push(target);
