@@ -202,12 +202,40 @@ export default function VRShooter() {
       renderer.xr.addEventListener("sessionstart", () => setStatus("VR režimas įjungtas. Mėgaukis pasivaikščiojimu po pievą."));
       renderer.xr.addEventListener("sessionend", () => setStatus("VR režimas išjungtas. Gali vėl paspausti „Enter VR“."));
 
+      // A cube falls from the sky every five seconds and rests on the meadow.
+      const cubeGeometry = new THREE.BoxGeometry(0.9, 0.9, 0.9);
+      const cubeMaterial = new THREE.MeshStandardMaterial({
+        color: 0xe7a93b,
+        roughness: 0.72,
+        metalness: 0.05,
+      });
+      const fallingCubes: any[] = [];
+      const spawnCube = () => {
+        const cube = new THREE.Mesh(cubeGeometry, cubeMaterial);
+        cube.position.set((Math.random() - 0.5) * 14, 17, -4 - Math.random() * 15);
+        cube.rotation.set(Math.random() * 0.5, Math.random() * Math.PI, Math.random() * 0.5);
+        cube.userData.fallSpeed = 4.5 + Math.random() * 1.5;
+        scene.add(cube);
+        fallingCubes.push(cube);
+      };
+      const cubeTimer = window.setInterval(spawnCube, 5000);
+      const clock = new THREE.Clock();
       renderer.setAnimationLoop(() => {
+        const delta = Math.min(clock.getDelta(), 0.05);
+        for (let i = fallingCubes.length - 1; i >= 0; i--) {
+          const cube = fallingCubes[i];
+          if (cube.position.y > 0.48) {
+            cube.position.y = Math.max(0.48, cube.position.y - cube.userData.fallSpeed * delta);
+            cube.rotation.x += delta * 0.45;
+            cube.rotation.z += delta * 0.3;
+          }
+        }
         renderer.render(scene, camera);
       });
       animationStarted = true;
 
       cleanup = () => {
+        window.clearInterval(cubeTimer);
         window.removeEventListener("resize", onResize);
           vrButton.removeEventListener("click", enterVR);
         renderer.setAnimationLoop(null);
