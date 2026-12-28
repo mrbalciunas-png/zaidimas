@@ -210,11 +210,25 @@ export default function VRShooter() {
         metalness: 0.05,
       });
       const fallingCubes: any[] = [];
+      const leftController = renderer.xr.getController(0);
+      const rightController = renderer.xr.getController(1);
+      scene.add(leftController, rightController);
+      const playerPosition = new THREE.Vector3();
+      const leftHandPosition = new THREE.Vector3();
+      const rightHandPosition = new THREE.Vector3();
+      let caughtCubes = 0;
+
       const spawnCube = () => {
+        const xrCamera = renderer.xr.getCamera(camera);
+        xrCamera.getWorldPosition(playerPosition);
         const cube = new THREE.Mesh(cubeGeometry, cubeMaterial);
-        cube.position.set((Math.random() - 0.5) * 14, 17, -4 - Math.random() * 15);
+        const startX = playerPosition.x + (Math.random() - 0.5) * 5;
+        const startZ = playerPosition.z - 1.5 - Math.random() * 2;
+        cube.position.set(startX, playerPosition.y + 7, startZ);
         cube.rotation.set(Math.random() * 0.5, Math.random() * Math.PI, Math.random() * 0.5);
         cube.userData.fallSpeed = 4.5 + Math.random() * 1.5;
+        cube.userData.targetX = playerPosition.x + (Math.random() - 0.5) * 1.2;
+        cube.userData.targetZ = playerPosition.z - 0.8;
         scene.add(cube);
         fallingCubes.push(cube);
       };
@@ -222,12 +236,28 @@ export default function VRShooter() {
       const clock = new THREE.Clock();
       renderer.setAnimationLoop(() => {
         const delta = Math.min(clock.getDelta(), 0.05);
+        leftController.updateMatrixWorld(true);
+        rightController.updateMatrixWorld(true);
+        leftController.getWorldPosition(leftHandPosition);
+        rightController.getWorldPosition(rightHandPosition);
+
         for (let i = fallingCubes.length - 1; i >= 0; i--) {
           const cube = fallingCubes[i];
           if (cube.position.y > 0.48) {
             cube.position.y = Math.max(0.48, cube.position.y - cube.userData.fallSpeed * delta);
+            cube.position.x += (cube.userData.targetX - cube.position.x) * Math.min(1, delta * 0.8);
+            cube.position.z += (cube.userData.targetZ - cube.position.z) * Math.min(1, delta * 0.8);
             cube.rotation.x += delta * 0.45;
             cube.rotation.z += delta * 0.3;
+          }
+
+          // Bring either VR controller close to a cube to catch it.
+          if (cube.position.distanceTo(leftHandPosition) < 0.72 ||
+              cube.position.distanceTo(rightHandPosition) < 0.72) {
+            scene.remove(cube);
+            fallingCubes.splice(i, 1);
+            caughtCubes++;
+            setStatus(`Pagavai kubą! Iš viso pagauta: ${caughtCubes}`);
           }
         }
         renderer.render(scene, camera);
