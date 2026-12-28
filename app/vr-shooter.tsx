@@ -321,12 +321,14 @@ export default function VRShooter() {
       scoreTexture.colorSpace = THREE.SRGBColorSpace;
       const scoreBoard = new THREE.Group();
       const scorePanel = new THREE.Mesh(
-        new THREE.PlaneGeometry(1.35, 0.675),
+        new THREE.PlaneGeometry(0.22, 0.12),
         new THREE.MeshBasicMaterial({ map: scoreTexture, transparent: true, depthTest: false, side: THREE.DoubleSide })
       );
       scoreBoard.add(scorePanel);
       scoreBoard.renderOrder = 20;
-      scene.add(scoreBoard);
+      rightController.add(scoreBoard);
+      scoreBoard.position.set(0, 0.055, -0.035);
+      scoreBoard.rotation.x = -Math.PI / 2;
       const drawScoreBoard = () => {
         scoreContext.clearRect(0, 0, scoreCanvas.width, scoreCanvas.height);
         scoreContext.fillStyle = "rgba(7, 18, 30, 0.88)";
@@ -338,17 +340,26 @@ export default function VRShooter() {
         scoreContext.stroke();
         scoreContext.textAlign = "center";
         scoreContext.fillStyle = "#67e8f9";
-        scoreContext.font = "bold 34px Arial";
-        scoreContext.fillText("REZULTATAS", 384, 65);
+        scoreContext.font = "bold 42px Arial";
+        scoreContext.fillText("TAŠKAI", 384, 65);
         scoreContext.fillStyle = "#ffffff";
-        scoreContext.font = "bold 112px Arial";
+        scoreContext.font = "bold 118px Arial";
         scoreContext.fillText(String(scoreValue), 384, 190);
-        scoreContext.font = "bold 34px Arial";
+        scoreContext.font = "bold 29px Arial";
         scoreContext.fillStyle = "#4ade80";
         scoreContext.fillText("PATAIKYMAI: " + hitValue, 230, 290);
         scoreContext.fillStyle = "#fb7185";
         scoreContext.fillText("NEPATAIKYMAI: " + missValue, 540, 290);
         scoreTexture.needsUpdate = true;
+      };
+      const changeScore = (points: number, hit: boolean) => {
+        scoreValue = Math.max(0, scoreValue + points);
+        if (hit) hitValue++;
+        else missValue++;
+        setScore(scoreValue);
+        setHits(hitValue);
+        setMisses(missValue);
+        drawScoreBoard();
       };
       const changeScore = (points: number, hit: boolean) => {
         scoreValue = Math.max(0, scoreValue + points);
@@ -473,12 +484,10 @@ export default function VRShooter() {
                 scene.remove(cube);
                 fallingCubes.splice(i, 1);
                 if (cube.userData.colorValue === portal.color) {
-                  setScore((value) => value + 10);
-                  setHits((value) => value + 1);
+                  changeScore(10, true);
                   setStatus(`+10 taškų! ${portal.name} kubas pataikė į savo portalą!`);
                 } else {
-                  setScore((value) => Math.max(0, value - 5));
-                  setMisses((value) => value + 1);
+                  changeScore(-5, false);
                   setStatus(`-5 taškai! ${cube.userData.colorName} kubas pateko į ne tą portalą.`);
                 }
                 break;
@@ -489,8 +498,7 @@ export default function VRShooter() {
               scene.remove(cube);
               fallingCubes.splice(i, 1);
               if (!cube.userData.scored) {
-                setScore((value) => Math.max(0, value - 3));
-                setMisses((value) => value + 1);
+                changeScore(-3, false);
                 setStatus("-3 taškai! Kubas nepataikė į jokį portalą.");
               }
             }
@@ -512,15 +520,6 @@ export default function VRShooter() {
           // Cubes stay in the meadow until grabbed with the controller grip/trigger.
 
         }
-        const xrCameraForBoard = renderer.xr.getCamera(camera);
-        const boardPosition = new THREE.Vector3();
-        const boardDirection = new THREE.Vector3();
-        const boardUp = new THREE.Vector3();
-        xrCameraForBoard.getWorldPosition(boardPosition);
-        xrCameraForBoard.getWorldDirection(boardDirection);
-        boardUp.set(0, 1, 0).applyQuaternion(xrCameraForBoard.quaternion);
-        scoreBoard.position.copy(boardPosition).addScaledVector(boardDirection, 1.75).addScaledVector(boardUp, -0.48);
-        scoreBoard.quaternion.copy(xrCameraForBoard.quaternion);
         portals.forEach((portal, index) => {
           portal.ring.rotation.z += delta * (index % 2 ? -0.35 : 0.35);
           portal.ring.material.emissiveIntensity = 0.85 + Math.sin(clock.elapsedTime * 2.2 + index) * 0.25;
