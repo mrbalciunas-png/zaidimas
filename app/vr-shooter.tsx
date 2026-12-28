@@ -263,16 +263,6 @@ export default function VRShooter() {
         handMesh.scale.x = isLeft ? 1 : -1;
         hand.add(handMesh);
 
-        // A small natural thumb pad blends into the palm edge.
-        const thumbPad = new THREE.Mesh(
-          new THREE.SphereGeometry(0.024, 12, 10),
-          handMaterial
-        );
-        // Thumb starts on the same anatomical side in local space;
-        // the right-hand mesh mirroring above flips it to the opposite side.
-        thumbPad.position.set(-0.062, -0.012, -0.015);
-        thumbPad.scale.set(0.8, 0.75, 1.15);
-        hand.add(thumbPad);
         return hand;
       };
       const leftHandModel = makeSimpleHand(true);
