@@ -225,10 +225,10 @@ export default function VRShooter() {
           const x = -0.039 + i * 0.026;
           const finger = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.014, 0.105, 8), handMaterial);
           finger.rotation.x = Math.PI / 2;
-          finger.position.set(x, 0.002, -0.082);
+          finger.position.set(x, 0.002, -0.068);
           hand.add(finger);
           const tip = new THREE.Mesh(new THREE.SphereGeometry(0.013, 8, 6), handMaterial);
-          tip.position.set(x, 0.002, -0.137);
+          tip.position.set(x, 0.002, -0.122);
           hand.add(tip);
         }
         const thumb = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.016, 0.075, 8), handMaterial);
