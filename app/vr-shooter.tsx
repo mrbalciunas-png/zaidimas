@@ -140,7 +140,7 @@ export default function VRShooter() {
         controller.addEventListener("select", () => {
           tempMatrix.identity().extractRotation(controller.matrixWorld);
           const direction = new THREE.Vector3(0, 0, -1).applyMatrix4(tempMatrix);
-          const origin = new THREE.Vector3().setFromMatrixPosition(controller.matrixWorld);
+          const origin = new THREE.Vector3(0, 0.015, -0.43).applyMatrix4(controller.matrixWorld);
           shootFrom(origin, direction);
         });
         makeBlaster(controller);
