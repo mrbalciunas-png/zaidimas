@@ -268,8 +268,9 @@ export default function VRShooter() {
           new THREE.SphereGeometry(0.024, 12, 10),
           handMaterial
         );
-        thumbPad.position.set(isLeft ? -0.062 : 0.062, -0.012, -0.015);
-        thumbPad.scale.x = isLeft ? 1 : -1;
+        // Thumb starts on the same anatomical side in local space;
+        // the right-hand mesh mirroring above flips it to the opposite side.
+        thumbPad.position.set(-0.062, -0.012, -0.015);
         thumbPad.scale.set(0.8, 0.75, 1.15);
         hand.add(thumbPad);
         return hand;
