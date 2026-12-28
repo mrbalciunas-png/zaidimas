@@ -6,6 +6,9 @@ export default function VRShooter() {
   const hostRef = useRef<HTMLDivElement>(null);
   const [status, setStatus] = useState("Paspausk „Enter VR“ ir pradėk žaidimą.");
   const [vrReady, setVrReady] = useState(false);
+  const [score, setScore] = useState(0);
+  const [hits, setHits] = useState(0);
+  const [misses, setMisses] = useState(0);
 
   useEffect(() => {
     let renderer: any;
@@ -29,6 +32,8 @@ export default function VRShooter() {
       renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.35));
       renderer.setSize(window.innerWidth, window.innerHeight);
       renderer.xr.enabled = true;
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       renderer.xr.setReferenceSpaceType("local-floor");
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -38,6 +43,12 @@ export default function VRShooter() {
       scene.add(new THREE.HemisphereLight(0xdaf0ff, 0x526b37, 1.8));
       const keyLight = new THREE.DirectionalLight(0xfff1d2, 2.5);
       keyLight.position.set(-18, 28, 12);
+      keyLight.castShadow = true;
+      keyLight.shadow.mapSize.set(1024, 1024);
+      keyLight.shadow.camera.left = -35;
+      keyLight.shadow.camera.right = 35;
+      keyLight.shadow.camera.top = 35;
+      keyLight.shadow.camera.bottom = -35;
       scene.add(keyLight);
 
       // Soft, uneven meadow ground instead of the old neon shooting-range floor.
@@ -47,6 +58,7 @@ export default function VRShooter() {
       );
       ground.rotation.x = -Math.PI / 2;
       ground.position.y = -0.055;
+      ground.receiveShadow = true;
       scene.add(ground);
 
       // Thousands of lightweight instanced blades make knee-high meadow grass.
@@ -227,7 +239,7 @@ export default function VRShooter() {
         group.add(inner);
         group.position.set((index - 1) * 3.2, 1.55, -13);
         scene.add(group);
-        portals.push({ group, color: entry.color, name: entry.name, radius: 1.12 });
+        portals.push({ group, ring, color: entry.color, name: entry.name, radius: 1.12 });
       });
       // Controller grip poses hold the hand models; target-ray controllers provide grab/release events.
       const leftController = renderer.xr.getControllerGrip(0);
@@ -315,6 +327,8 @@ export default function VRShooter() {
         cube.position.set(playerPosition.x, playerPosition.y + 5.5, playerPosition.z);
         cube.rotation.set(Math.random() * 0.5, Math.random() * Math.PI, Math.random() * 0.5);
         cube.userData.fallSpeed = 4.5 + Math.random() * 1.5;
+        cube.castShadow = true;
+        cube.receiveShadow = true;
         cube.userData.targetX = playerPosition.x;
         cube.userData.targetZ = playerPosition.z;
         scene.add(cube);
@@ -357,8 +371,11 @@ export default function VRShooter() {
         heldCube.position.copy(worldPos);
         heldCube.userData.held = false;
         heldCube.userData.thrown = true;
-        heldCube.userData.velocity.copy(handVelocity).multiplyScalar(2.8);
-        heldCube.userData.velocity.z -= 2.2;
+        heldCube.userData.velocity.copy(handVelocity).multiplyScalar(2.35);
+        if (heldCube.userData.velocity.length() > 13) heldCube.userData.velocity.setLength(13);
+        heldCube.userData.velocity.z -= 1.2;
+        heldCube.userData.spin = new THREE.Vector3(handVelocity.z * 0.35, handVelocity.x * 0.35, handVelocity.y * 0.2);
+        heldCube.userData.flightTime = 0;
         heldCube = null;
         holdingController = null;
         setStatus("Kubas paleistas! Nusitaikyk į atitinkamos spalvos portalą.");
@@ -388,28 +405,43 @@ export default function VRShooter() {
           const cube = fallingCubes[i];
           if (cube.userData.held) continue;
           if (cube.userData.thrown) {
+            cube.userData.flightTime += delta;
             cube.position.addScaledVector(cube.userData.velocity, delta);
-            cube.userData.velocity.y -= 4.8 * delta;
-            cube.rotation.x += delta * 4;
-            cube.rotation.y += delta * 3;
+            cube.userData.velocity.y -= 9.81 * delta;
+            cube.userData.velocity.multiplyScalar(Math.max(0, 1 - 0.08 * delta));
+            cube.rotation.x += delta * (4 + (cube.userData.spin?.x || 0));
+            cube.rotation.y += delta * (3 + (cube.userData.spin?.y || 0));
+            cube.rotation.z += delta * (cube.userData.spin?.z || 0);
             for (const portal of portals) {
               const portalPos = portal.group.position;
               const dx = cube.position.x - portalPos.x;
               const dy = cube.position.y - portalPos.y;
               const dz = cube.position.z - portalPos.z;
-              if (Math.abs(dz) < 0.75 && Math.hypot(dx, dy) < portal.radius &&
-                  cube.userData.colorValue === portal.color) {
+              if (!cube.userData.scored && Math.abs(dz) < 0.32 && Math.hypot(dx, dy) < portal.radius) {
                 cube.userData.scored = true;
                 scene.remove(cube);
                 fallingCubes.splice(i, 1);
-                setStatus(`Puiku! ${portal.name} kubas pataikė į ${portal.name} portalą!`);
+                if (cube.userData.colorValue === portal.color) {
+                  setScore((value) => value + 10);
+                  setHits((value) => value + 1);
+                  setStatus(`+10 taškų! ${portal.name} kubas pataikė į savo portalą!`);
+                } else {
+                  setScore((value) => Math.max(0, value - 5));
+                  setMisses((value) => value + 1);
+                  setStatus(`-5 taškai! ${cube.userData.colorName} kubas pateko į ne tą portalą.`);
+                }
                 break;
               }
             }
             if (cube.userData.scored) continue;
-            if (cube.position.y < -2 || cube.position.z < -30 || cube.position.length() > 90) {
+            if (cube.position.y < -2 || cube.position.z < -30 || cube.position.length() > 90 || cube.userData.flightTime > 8) {
               scene.remove(cube);
               fallingCubes.splice(i, 1);
+              if (!cube.userData.scored) {
+                setScore((value) => Math.max(0, value - 3));
+                setMisses((value) => value + 1);
+                setStatus("-3 taškai! Kubas nepataikė į jokį portalą.");
+              }
             }
             continue;
           }
@@ -429,6 +461,10 @@ export default function VRShooter() {
           // Cubes stay in the meadow until grabbed with the controller grip/trigger.
 
         }
+        portals.forEach((portal, index) => {
+          portal.ring.rotation.z += delta * (index % 2 ? -0.35 : 0.35);
+          portal.ring.material.emissiveIntensity = 0.85 + Math.sin(clock.elapsedTime * 2.2 + index) * 0.25;
+        });
         renderer.render(scene, camera);
       });
       animationStarted = true;
@@ -474,6 +510,12 @@ export default function VRShooter() {
           <div className="text-xs font-semibold uppercase tracking-[.22em] text-emerald-300">QUEST 3 · NATURE</div>
           <h1 className="mt-1 text-xl font-black sm:text-2xl">ŽALIA PIEVA</h1>
           <p className="mt-1 max-w-xs text-xs text-slate-300">Rami natūrali aplinka su aukšta žole, medžiais ir kalvomis.</p>
+        </div>
+        <div className="rounded-2xl border border-white/15 bg-slate-950/80 px-4 py-3 text-right shadow-xl backdrop-blur min-w-[132px]">
+          <div className="text-[10px] font-bold uppercase tracking-[.2em] text-cyan-300">REZULTATAS</div>
+          <div className="text-3xl font-black tabular-nums">{score}</div>
+          <div className="mt-1 text-xs text-emerald-300">Pataikymai: {hits}</div>
+          <div className="text-xs text-rose-300">Nepataikymai: {misses}</div>
         </div>
       </div>
       <div className="pointer-events-none absolute bottom-24 left-1/2 w-[min(92vw,480px)] -translate-x-1/2 rounded-xl border border-white/10 bg-slate-950/75 px-4 py-3 text-center text-sm text-slate-200 backdrop-blur">
