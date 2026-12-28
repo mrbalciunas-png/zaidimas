@@ -218,23 +218,46 @@ export default function VRShooter() {
       const handMaterial = new THREE.MeshStandardMaterial({ color: 0xd9a078, roughness: 0.85 });
       const makeSimpleHand = (isLeft: boolean) => {
         const hand = new THREE.Group();
-        // Controller grip points forward along local -Z: fingers extend naturally in that direction.
-        const palm = new THREE.Mesh(new THREE.BoxGeometry(0.105, 0.115, 0.035), handMaterial);
+        // Anatomical palm: fingers grow out of the distal palm edge, not sit on top of it.
+        const palm = new THREE.Mesh(new THREE.BoxGeometry(0.105, 0.13, 0.045), handMaterial);
         hand.add(palm);
+
+        // Four parallel fingers, rooted at the front edge of the palm and extending forward.
+        const fingerLengths = [0.105, 0.125, 0.118, 0.095];
+        const fingerXs = [-0.038, -0.013, 0.013, 0.038];
         for (let i = 0; i < 4; i++) {
-          const x = -0.039 + i * 0.026;
-          const finger = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.014, 0.105, 8), handMaterial);
-          finger.rotation.x = Math.PI / 2;
-          finger.position.set(x, 0.002, -0.068);
+          const length = fingerLengths[i];
+          const x = fingerXs[i];
+          const finger = new THREE.Group();
+          const proximal = new THREE.Mesh(new THREE.CylinderGeometry(0.0105, 0.012, length * 0.48, 8), handMaterial);
+          proximal.rotation.x = Math.PI / 2;
+          proximal.position.z = -length * 0.24;
+          finger.add(proximal);
+          const middle = new THREE.Mesh(new THREE.CylinderGeometry(0.0095, 0.0105, length * 0.32, 8), handMaterial);
+          middle.rotation.x = Math.PI / 2;
+          middle.position.z = -length * 0.64;
+          finger.add(middle);
+          const distal = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.0095, length * 0.20, 8), handMaterial);
+          distal.rotation.x = Math.PI / 2;
+          distal.position.z = -length * 0.90;
+          finger.add(distal);
+          const fingertip = new THREE.Mesh(new THREE.SphereGeometry(0.010, 8, 6), handMaterial);
+          fingertip.position.z = -length;
+          finger.add(fingertip);
+          finger.position.set(x, 0.008, -0.075);
           hand.add(finger);
-          const tip = new THREE.Mesh(new THREE.SphereGeometry(0.013, 8, 6), handMaterial);
-          tip.position.set(x, 0.002, -0.122);
-          hand.add(tip);
         }
-        const thumb = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.016, 0.075, 8), handMaterial);
-        thumb.rotation.z = isLeft ? -0.9 : 0.9;
-        thumb.rotation.x = Math.PI / 2;
-        thumb.position.set(isLeft ? -0.075 : 0.075, -0.005, -0.015);
+
+        // Thumb emerges from the side of the palm and angles forward, like a relaxed open hand.
+        const thumb = new THREE.Group();
+        const thumbBase = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.015, 0.065, 8), handMaterial);
+        thumbBase.rotation.x = Math.PI / 2;
+        thumbBase.rotation.z = isLeft ? -0.45 : 0.45;
+        thumb.add(thumbBase);
+        const thumbTip = new THREE.Mesh(new THREE.SphereGeometry(0.012, 8, 6), handMaterial);
+        thumbTip.position.set(isLeft ? -0.045 : 0.045, 0, -0.058);
+        thumb.add(thumbTip);
+        thumb.position.set(isLeft ? -0.052 : 0.052, -0.012, -0.025);
         hand.add(thumb);
         return hand;
       };
