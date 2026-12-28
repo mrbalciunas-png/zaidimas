@@ -361,15 +361,6 @@ export default function VRShooter() {
         setMisses(missValue);
         drawScoreBoard();
       };
-      const changeScore = (points: number, hit: boolean) => {
-        scoreValue = Math.max(0, scoreValue + points);
-        if (hit) hitValue++;
-        else missValue++;
-        setScore(scoreValue);
-        setHits(hitValue);
-        setMisses(missValue);
-        drawScoreBoard();
-      };
       drawScoreBoard();
 
       const spawnCube = () => {
