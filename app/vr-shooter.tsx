@@ -204,17 +204,37 @@ export default function VRShooter() {
 
       // A cube falls from the sky every five seconds and rests on the meadow.
       // Smaller cubes are easier to grab with either Quest controller.
-      const cubeGeometry = new THREE.BoxGeometry(0.42, 0.42, 0.42);
-      const cubeMaterial = new THREE.MeshStandardMaterial({
-        color: 0xe7a93b,
-        roughness: 0.72,
-        metalness: 0.05,
-      });
+      const cubeGeometry = new THREE.BoxGeometry(0.32, 0.32, 0.32);
+      const cubeColors = [
+        { name: "MĖLYNAS", color: 0x35a7ff, portal: 0x168cff },
+        { name: "ŽALIAS", color: 0x42df83, portal: 0x18c96b },
+        { name: "ROŽINIS", color: 0xff5ebc, portal: 0xf02c9b },
+      ];
       const fallingCubes: any[] = [];
-      // Visible, simple low-poly hands attached to the Quest controller grip poses.
+      let nextColor = 0;
+      const portals: any[] = [];
+      cubeColors.forEach((entry, index) => {
+        const group = new THREE.Group();
+        const ring = new THREE.Mesh(
+          new THREE.TorusGeometry(1.05, 0.13, 12, 40),
+          new THREE.MeshStandardMaterial({ color: entry.portal, emissive: entry.portal, emissiveIntensity: 1.1, roughness: 0.35 })
+        );
+        group.add(ring);
+        const inner = new THREE.Mesh(
+          new THREE.CircleGeometry(0.91, 40),
+          new THREE.MeshBasicMaterial({ color: entry.portal, transparent: true, opacity: 0.18, side: THREE.DoubleSide })
+        );
+        group.add(inner);
+        group.position.set((index - 1) * 3.2, 1.55, -13);
+        scene.add(group);
+        portals.push({ group, color: entry.color, name: entry.name, radius: 1.12 });
+      });
+      // Controller grip poses hold the hand models; target-ray controllers provide grab/release events.
       const leftController = renderer.xr.getControllerGrip(0);
       const rightController = renderer.xr.getControllerGrip(1);
-      scene.add(leftController, rightController);
+      const leftRay = renderer.xr.getController(0);
+      const rightRay = renderer.xr.getController(1);
+      scene.add(leftController, rightController, leftRay, rightRay);
       const handMaterial = new THREE.MeshStandardMaterial({ color: 0xd9a078, roughness: 0.85 });
       const makeSimpleHand = (isLeft: boolean) => {
         const hand = new THREE.Group();
@@ -281,8 +301,17 @@ export default function VRShooter() {
       const spawnCube = () => {
         const xrCamera = renderer.xr.getCamera(camera);
         xrCamera.getWorldPosition(playerPosition);
-        const cube = new THREE.Mesh(cubeGeometry, cubeMaterial);
-        // Spawn directly above the player's head, not off to the side.
+        const entry = cubeColors[nextColor % cubeColors.length];
+        nextColor++;
+        const cube = new THREE.Mesh(cubeGeometry, new THREE.MeshStandardMaterial({
+          color: entry.color, roughness: 0.55, metalness: 0.08, emissive: entry.color, emissiveIntensity: 0.12
+        }));
+        cube.userData.colorName = entry.name;
+        cube.userData.colorValue = entry.color;
+        cube.userData.held = false;
+        cube.userData.thrown = false;
+        cube.userData.velocity = new THREE.Vector3();
+        // Spawn above the player; each cube has a color matching one portal.
         cube.position.set(playerPosition.x, playerPosition.y + 5.5, playerPosition.z);
         cube.rotation.set(Math.random() * 0.5, Math.random() * Math.PI, Math.random() * 0.5);
         cube.userData.fallSpeed = 4.5 + Math.random() * 1.5;
@@ -291,6 +320,55 @@ export default function VRShooter() {
         scene.add(cube);
         fallingCubes.push(cube);
       };
+      let heldCube: any = null;
+      let holdingController: any = null;
+      let lastHandPosition = new THREE.Vector3();
+      let handVelocity = new THREE.Vector3();
+      const grabFrom = (controller: any) => {
+        if (heldCube) return;
+        const handPos = new THREE.Vector3();
+        controller.getWorldPosition(handPos);
+        let nearest: any = null;
+        let nearestDistance = 0.72;
+        for (const cube of fallingCubes) {
+          if (cube.userData.held || cube.userData.scored) continue;
+          const d = cube.position.distanceTo(handPos);
+          if (d < nearestDistance) { nearest = cube; nearestDistance = d; }
+        }
+        if (!nearest) return;
+        heldCube = nearest;
+        holdingController = controller;
+        heldCube.userData.held = true;
+        heldCube.userData.thrown = false;
+        heldCube.userData.velocity.set(0, 0, 0);
+        controller.worldToLocal(heldCube.position.copy(heldCube.position));
+        controller.add(heldCube);
+        heldCube.position.set(0, 0, -0.22);
+        heldCube.rotation.set(0, 0, 0);
+        lastHandPosition.copy(handPos);
+        setStatus(`Laikai ${heldCube.userData.colorName} kubą. Mesk į tokios pat spalvos portalą!`);
+      };
+      const releaseHeld = () => {
+        if (!heldCube || !holdingController) return;
+        const worldPos = new THREE.Vector3();
+        holdingController.getWorldPosition(worldPos);
+        holdingController.remove(heldCube);
+        scene.add(heldCube);
+        heldCube.position.copy(worldPos);
+        heldCube.userData.held = false;
+        heldCube.userData.thrown = true;
+        heldCube.userData.velocity.copy(handVelocity).multiplyScalar(2.8);
+        heldCube.userData.velocity.z -= 2.2;
+        heldCube = null;
+        holdingController = null;
+        setStatus("Kubas paleistas! Nusitaikyk į atitinkamos spalvos portalą.");
+      };
+      [leftRay, rightRay].forEach((controller) => {
+        controller.addEventListener("squeezestart", () => grabFrom(controller));
+        controller.addEventListener("squeezeend", releaseHeld);
+        controller.addEventListener("selectstart", () => grabFrom(controller));
+        controller.addEventListener("selectend", releaseHeld);
+      });
       const cubeTimer = window.setInterval(spawnCube, 5000);
       const clock = new THREE.Clock();
       renderer.setAnimationLoop(() => {
@@ -299,9 +377,42 @@ export default function VRShooter() {
         rightController.updateMatrixWorld(true);
         leftController.getWorldPosition(leftHandPosition);
         rightController.getWorldPosition(rightHandPosition);
+        if (holdingController) {
+          const currentHand = new THREE.Vector3();
+          holdingController.getWorldPosition(currentHand);
+          handVelocity.copy(currentHand).sub(lastHandPosition).divideScalar(Math.max(delta, 0.001));
+          lastHandPosition.copy(currentHand);
+        }
 
         for (let i = fallingCubes.length - 1; i >= 0; i--) {
           const cube = fallingCubes[i];
+          if (cube.userData.held) continue;
+          if (cube.userData.thrown) {
+            cube.position.addScaledVector(cube.userData.velocity, delta);
+            cube.userData.velocity.y -= 4.8 * delta;
+            cube.rotation.x += delta * 4;
+            cube.rotation.y += delta * 3;
+            for (const portal of portals) {
+              const portalPos = portal.group.position;
+              const dx = cube.position.x - portalPos.x;
+              const dy = cube.position.y - portalPos.y;
+              const dz = cube.position.z - portalPos.z;
+              if (Math.abs(dz) < 0.75 && Math.hypot(dx, dy) < portal.radius &&
+                  cube.userData.colorValue === portal.color) {
+                cube.userData.scored = true;
+                scene.remove(cube);
+                fallingCubes.splice(i, 1);
+                setStatus(`Puiku! ${portal.name} kubas pataikė į ${portal.name} portalą!`);
+                break;
+              }
+            }
+            if (cube.userData.scored) continue;
+            if (cube.position.y < -2 || cube.position.z < -30 || cube.position.length() > 90) {
+              scene.remove(cube);
+              fallingCubes.splice(i, 1);
+            }
+            continue;
+          }
           if (cube.position.y > 0.48) {
             // Keep tracking the player so the cube really falls onto their current position.
             const xrCamera = renderer.xr.getCamera(camera);
@@ -315,15 +426,8 @@ export default function VRShooter() {
             cube.rotation.z += delta * 0.3;
           }
 
-          // Bring either VR controller close to a cube to catch it.
-          // A generous grab radius makes catching forgiving in VR.
-          if (cube.position.distanceTo(leftHandPosition) < 0.62 ||
-              cube.position.distanceTo(rightHandPosition) < 0.62) {
-            scene.remove(cube);
-            fallingCubes.splice(i, 1);
-            caughtCubes++;
-            setStatus(`Pagavai kubą! Iš viso pagauta: ${caughtCubes}. Prinešk ranką prie kito kubo.`);
-          }
+          // Cubes stay in the meadow until grabbed with the controller grip/trigger.
+
         }
         renderer.render(scene, camera);
       });
@@ -331,6 +435,12 @@ export default function VRShooter() {
 
       cleanup = () => {
         window.clearInterval(cubeTimer);
+        [leftRay, rightRay].forEach((controller) => {
+          controller.removeEventListener("squeezestart", () => grabFrom(controller));
+          controller.removeEventListener("squeezeend", releaseHeld);
+          controller.removeEventListener("selectstart", () => grabFrom(controller));
+          controller.removeEventListener("selectend", releaseHeld);
+        });
         window.removeEventListener("resize", onResize);
           vrButton.removeEventListener("click", enterVR);
         renderer.setAnimationLoop(null);
@@ -368,7 +478,7 @@ export default function VRShooter() {
       </div>
       <div className="pointer-events-none absolute bottom-24 left-1/2 w-[min(92vw,480px)] -translate-x-1/2 rounded-xl border border-white/10 bg-slate-950/75 px-4 py-3 text-center text-sm text-slate-200 backdrop-blur">
         {status}
-        <div className="mt-1 text-xs text-slate-400">Kubą pagausi prinešęs matomą ranką prie jo (maždaug per pusę metro).</div>
+        <div className="mt-1 text-xs text-slate-400">Prieik prie kubo ir spausk pultelio griebimo mygtuką. Atleisk, kad mestum į tos pačios spalvos portalą.</div>
       </div>
       {!vrReady && <div className="pointer-events-none absolute bottom-5 left-0 right-0 text-center text-xs text-slate-400">Kraunama VR scena…</div>}
     </main>
