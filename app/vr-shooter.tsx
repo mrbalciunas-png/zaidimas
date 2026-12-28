@@ -135,6 +135,7 @@ export default function VRShooter() {
       const flowerMaterial = new THREE.MeshBasicMaterial({ color: 0xffe6a1 });
       const flowers = new THREE.InstancedMesh(flowerGeometry, flowerMaterial, 150);
       const flowerDummy = new THREE.Object3D();
+      let flowerPlaced = 0;
       for (let i = 0; i < 150; i++) {
         const x = (Math.random() - 0.5) * 58;
         const z = (Math.random() - 0.5) * 48 - 3;
@@ -142,8 +143,10 @@ export default function VRShooter() {
         flowerDummy.position.set(x, 0.12 + Math.random() * 0.12, z);
         flowerDummy.scale.setScalar(0.65 + Math.random() * 0.8);
         flowerDummy.updateMatrix();
-        flowers.setMatrixAt(i, flowerDummy.matrix);
+        flowers.setMatrixAt(flowerPlaced++, flowerDummy.matrix);
       }
+      flowers.count = flowerPlaced;
+      flowers.instanceMatrix.needsUpdate = true;
       scene.add(flowers);
 
       const targets: any[] = [];
