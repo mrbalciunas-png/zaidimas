@@ -259,7 +259,8 @@ export default function VRShooter() {
         const handMesh = new THREE.Mesh(handGeometry, handMaterial);
         // Shape's vertical axis becomes the controller's forward direction.
         handMesh.rotation.x = -Math.PI / 2;
-        handMesh.rotation.z = isLeft ? 0 : Math.PI;
+        // Mirror only across the palm width; never flip the fingers toward the wrist.
+        handMesh.scale.x = isLeft ? 1 : -1;
         hand.add(handMesh);
 
         // A small natural thumb pad blends into the palm edge.
@@ -268,6 +269,7 @@ export default function VRShooter() {
           handMaterial
         );
         thumbPad.position.set(isLeft ? -0.062 : 0.062, -0.012, -0.015);
+        thumbPad.scale.x = isLeft ? 1 : -1;
         thumbPad.scale.set(0.8, 0.75, 1.15);
         hand.add(thumbPad);
         return hand;
