@@ -101,6 +101,27 @@ export default function VRShooter() {
       };
 
       const shootFrom = (origin: any, direction: any) => {
+        // Bright red laser bolt, visible briefly from the muzzle in the shot direction.
+        const laserLength = 12;
+        const laserGeometry = new THREE.CylinderGeometry(0.012, 0.012, laserLength, 8);
+        const laserMaterial = new THREE.MeshBasicMaterial({
+          color: 0xff172a,
+          transparent: true,
+          opacity: 0.98,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        });
+        const laser = new THREE.Mesh(laserGeometry, laserMaterial);
+        const laserDirection = direction.clone().normalize();
+        laser.position.copy(origin).addScaledVector(laserDirection, laserLength / 2);
+        laser.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), laserDirection);
+        scene.add(laser);
+        window.setTimeout(() => {
+          scene.remove(laser);
+          laserGeometry.dispose();
+          laserMaterial.dispose();
+        }, 140);
+
         raycaster.set(origin, direction);
         const hits = raycaster.intersectObjects(targets.filter((t) => t.userData.active), false);
         if (!hits.length) return;
