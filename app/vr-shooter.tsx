@@ -211,9 +211,35 @@ export default function VRShooter() {
         metalness: 0.05,
       });
       const fallingCubes: any[] = [];
+      // Visible, simple low-poly hands attached to the Quest controller grip poses.
       const leftController = renderer.xr.getControllerGrip(0);
       const rightController = renderer.xr.getControllerGrip(1);
       scene.add(leftController, rightController);
+      const handMaterial = new THREE.MeshStandardMaterial({ color: 0xd9a078, roughness: 0.85 });
+      const makeSimpleHand = () => {
+        const hand = new THREE.Group();
+        const palm = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.15, 0.055), handMaterial);
+        hand.add(palm);
+        for (let i = 0; i < 4; i++) {
+          const finger = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.018, 0.105, 8), handMaterial);
+          finger.position.set(-0.045 + i * 0.03, 0.115, 0);
+          hand.add(finger);
+          const tip = new THREE.Mesh(new THREE.SphereGeometry(0.015, 8, 6), handMaterial);
+          tip.position.set(-0.045 + i * 0.03, 0.17, 0);
+          hand.add(tip);
+        }
+        const thumb = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.019, 0.085, 8), handMaterial);
+        thumb.position.set(-0.095, 0.015, 0);
+        thumb.rotation.z = -0.8;
+        hand.add(thumb);
+        return hand;
+      };
+      const leftHandModel = makeSimpleHand();
+      const rightHandModel = makeSimpleHand();
+      leftController.add(leftHandModel);
+      rightController.add(rightHandModel);
+      leftHandModel.position.set(0, -0.015, -0.045);
+      rightHandModel.position.set(0, -0.015, -0.045);
       const playerPosition = new THREE.Vector3();
       const leftHandPosition = new THREE.Vector3();
       const rightHandPosition = new THREE.Vector3();
@@ -258,12 +284,12 @@ export default function VRShooter() {
 
           // Bring either VR controller close to a cube to catch it.
           // A generous grab radius makes catching forgiving in VR.
-          if (cube.position.distanceTo(leftHandPosition) < 1.15 ||
-              cube.position.distanceTo(rightHandPosition) < 1.15) {
+          if (cube.position.distanceTo(leftHandPosition) < 0.62 ||
+              cube.position.distanceTo(rightHandPosition) < 0.62) {
             scene.remove(cube);
             fallingCubes.splice(i, 1);
             caughtCubes++;
-            setStatus(`Pagavai kubą! Iš viso pagauta: ${caughtCubes}`);
+            setStatus(`Pagavai kubą! Iš viso pagauta: ${caughtCubes}. Prinešk ranką prie kito kubo.`);
           }
         }
         renderer.render(scene, camera);
@@ -309,7 +335,7 @@ export default function VRShooter() {
       </div>
       <div className="pointer-events-none absolute bottom-24 left-1/2 w-[min(92vw,480px)] -translate-x-1/2 rounded-xl border border-white/10 bg-slate-950/75 px-4 py-3 text-center text-sm text-slate-200 backdrop-blur">
         {status}
-        <div className="mt-1 text-xs text-slate-400">Quest 3: užsidėk akinius ir tyrinėk aplinką.</div>
+        <div className="mt-1 text-xs text-slate-400">Kubą pagausi prinešęs matomą ranką prie jo (maždaug per pusę metro).</div>
       </div>
       {!vrReady && <div className="pointer-events-none absolute bottom-5 left-0 right-0 text-center text-xs text-slate-400">Kraunama VR scena…</div>}
     </main>
